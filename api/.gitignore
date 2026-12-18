@@ -1,0 +1,10 @@
+(
+  echo site/node_modules/
+  echo *.bak
+  echo group-data/*_bak_*/
+  echo group-data/*_dups/
+  echo runs/*/weights/*.pt
+) >> .gitignore
+git status
+git add -A
+git commit -m "Add lightstick, makeup_brush, and paper_bill ONNX exports and site registry"

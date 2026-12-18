@@ -1,0 +1,38 @@
+[
+  {
+    "id": "indoor",
+    "title": "Indoor objects",
+    "file": "/models/indoor.onnx",
+    "size": 320,
+    "labels": [
+      "lightstick"
+    ]
+  },
+  {
+    "id": "lightstick",
+    "title": "Lightstick",
+    "file": "/models/lightstick.onnx",
+    "size": 320,
+    "labels": [
+      "lightstick"
+    ]
+  },
+  {
+    "id": "makeup_brush",
+    "title": "Makeup brush",
+    "file": "/models/makeup_brush.onnx",
+    "size": 320,
+    "labels": [
+      "makeup_brush"
+    ]
+  },
+  {
+    "id": "paper_bill",
+    "title": "Paper bill",
+    "file": "/models/paper_bill.onnx",
+    "size": 320,
+    "labels": [
+      "paper_bill"
+    ]
+  }
+]
