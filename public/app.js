@@ -88,6 +88,15 @@ $("confidence").addEventListener("input", () => {
   $("threshold").textContent = $("confidence").value + "%"; resetResults();
 });
 
+async function authedApiFetch(path, options = {}) {
+  const session = await window.mlLabAuthReady;
+  if (!session) return null;
+  if (typeof window.apiFetch !== "function") {
+    throw new Error("apiFetch is not available. Check /js/authClient.js.");
+  }
+  return window.apiFetch(path, options);
+}
+
 async function runDetection() {
   if (busy || !photo) return;
   busy = true; lock(); display([]);
@@ -209,11 +218,22 @@ window.addEventListener("beforeunload", stopCamera);
 
 async function start() {
   try {
+    const session = await window.mlLabAuthReady;
+    if (!session) return;
+
     if (!globalThis.ort) throw new Error("Browser runtime missing from /vendor/.");
     ort.env.wasm.wasmPaths = "/vendor/"; ort.env.wasm.numThreads = 1;
-    const response = await fetch("/api/models");
-    if (!response.ok) throw new Error("The model list could not be loaded.");
-    models = await response.json();
+
+    const loadedModels = typeof window.apiFetch === "function"
+      ? await authedApiFetch("/api/models")
+      : await (async () => {
+          const response = await fetch("/api/models");
+          if (!response.ok) throw new Error("The model list could not be loaded.");
+          return response.json();
+        })();
+    if (!loadedModels) return;
+
+    models = loadedModels;
     if (!Array.isArray(models) || !models.length) throw new Error("The model list is empty.");
     if (models.length > 1) controls.add(new Option("All listed detectors", "*"));
     for (const m of models) controls.add(new Option(m.title, m.id));

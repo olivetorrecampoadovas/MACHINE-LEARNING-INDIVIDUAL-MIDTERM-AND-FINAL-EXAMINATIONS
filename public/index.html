@@ -4,11 +4,47 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10392f"><link rel="icon" href="data:,">
   <title>Photo detector</title><link rel="stylesheet" href="/style.css">
+  <script type="module">
+    import { requireSession, apiFetch, supabase } from '/js/authClient.js';
+
+    window.apiFetch = apiFetch;
+    window.mlLabAuthReady = (async () => {
+      const session = await requireSession();
+      if (!session) return null;
+      window.mlLabSession = session;
+
+      const userEl = document.getElementById('current-user');
+      if (userEl) {
+        userEl.textContent = session.user.email || 'Signed in';
+      }
+
+      const signoutBtn = document.getElementById('signout-btn');
+      signoutBtn?.addEventListener('click', async () => {
+        signoutBtn.disabled = true;
+        await supabase.auth.signOut();
+        window.location.href = '/auth.html';
+      });
+
+      supabase.auth.onAuthStateChange((_event, nextSession) => {
+        if (!nextSession) {
+          window.location.href = '/auth.html';
+        }
+      });
+
+      return session;
+    })();
+  </script>
   <script defer src="/vendor/ort.wasm.min.js"></script>
   <script defer src="/detector.js"></script><script defer src="/app.js"></script>
 </head>
 <body>
-  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Computer vision lab</span></div></header>
+  <header>
+    <div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Computer vision lab</span></div>
+    <div id="auth-bar" style="display:flex; gap:0.75rem; align-items:center;">
+      <span id="current-user">Checking session...</span>
+      <button type="button" id="signout-btn">Sign Out</button>
+    </div>
+  </header>
   <main>
     <h1>Photo detector</h1>
     <p class="intro">Select a photo to locate objects and read their confidence scores.</p>
