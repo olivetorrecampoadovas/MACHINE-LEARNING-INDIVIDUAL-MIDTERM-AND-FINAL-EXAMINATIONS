@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In — ML Lab</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 420px; margin: 4rem auto; padding: 0 1rem; }
+      form { display: grid; gap: 0.75rem; margin-top: 1rem; }
+      input, button { padding: 0.65rem 0.8rem; font-size: 1rem; }
+      .row { display: flex; gap: 0.5rem; }
+      .status { margin-top: 1rem; font-size: 0.9rem; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Account Access</h1>
+    <p id="session-info">Checking session...</p>
+
+    <form id="auth-form">
+      <input id="full-name" type="text" placeholder="Full name (for sign up)" autocomplete="name" />
+      <input id="email" type="email" placeholder="Email" required autocomplete="email" />
+      <input id="password" type="password" placeholder="Password (min 6 chars)" required autocomplete="current-password" />
+      <div class="row">
+        <button type="submit" id="signin-btn">Sign In</button>
+        <button type="button" id="signup-btn">Sign Up</button>
+      </div>
+    </form>
+
+    <div class="row" style="margin-top: 0.75rem;">
+      <button type="button" id="go-app-btn" hidden>Go to App</button>
+      <button type="button" id="signout-btn" hidden>Sign Out</button>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <script type="module">
+      import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+      // Replace with your public Supabase project values (never use service_role here)
+      const SUPABASE_URL = 'https://yghswvvylslirtyjtvva.supabase.co';
+      const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+      const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+      const form = document.getElementById('auth-form');
+      const fullNameEl = document.getElementById('full-name');
+      const emailEl = document.getElementById('email');
+      const passwordEl = document.getElementById('password');
+      const signupBtn = document.getElementById('signup-btn');
+      const signoutBtn = document.getElementById('signout-btn');
+      const goAppBtn = document.getElementById('go-app-btn');
+      const sessionInfo = document.getElementById('session-info');
+      const statusEl = document.getElementById('status');
+
+      const nextUrl = new URLSearchParams(window.location.search).get('next') || './index.html';
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      async function syncSessionUI() {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          sessionInfo.textContent = `Signed in as ${session.user.email}`;
+          goAppBtn.hidden = false;
+          signoutBtn.hidden = false;
+        } else {
+          sessionInfo.textContent = 'Not signed in.';
+          goAppBtn.hidden = true;
+          signoutBtn.hidden = true;
+        }
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setStatus('Signing in...');
+        const { error } = await supabase.auth.signInWithPassword({
+          email: emailEl.value.trim(),
+          password: passwordEl.value,
+        });
+        if (error) return setStatus(`Sign in failed: ${error.message}`);
+        window.location.href = nextUrl;
+      });
+
+      signupBtn.addEventListener('click', async () => {
+        const email = emailEl.value.trim();
+        const password = passwordEl.value;
+        const fullName = fullNameEl.value.trim();
+        if (!email || !password) return setStatus('Enter email and password first.');
+
+        setStatus('Creating account...');
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: fullName ? { full_name: fullName } : {},
+            emailRedirectTo: `${window.location.origin}/auth.html`,
+          },
+        });
+        if (error) return setStatus(`Sign up failed: ${error.message}`);
+
+        if (data.session) {
+          window.location.href = nextUrl;
+        } else {
+          setStatus('Account created. Check your email to confirm, then sign in.');
+        }
+      });
+
+      signoutBtn.addEventListener('click', async () => {
+        await supabase.auth.signOut();
+        setStatus('Signed out.');
+        await syncSessionUI();
+      });
+
+      goAppBtn.addEventListener('click', () => {
+        window.location.href = nextUrl;
+      });
+
+      supabase.auth.onAuthStateChange(() => {
+        syncSessionUI();
+      });
+
+      syncSessionUI();
+    </script>
+  </body>
+</html>
