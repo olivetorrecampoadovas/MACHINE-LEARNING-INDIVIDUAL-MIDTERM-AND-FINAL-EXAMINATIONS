@@ -5,35 +5,9 @@
   <meta name="theme-color" content="#10392f"><link rel="icon" href="data:,">
   <title>Photo detector</title><link rel="stylesheet" href="/style.css">
   <script type="module">
-    import { requireSession, apiFetch, supabase } from '/js/authClient.js';
-
-    window.apiFetch = apiFetch;
-    window.mlLabAuthReady = (async () => {
-      const session = await requireSession();
-      if (!session) return null;
-      window.mlLabSession = session;
-
-      const userEl = document.getElementById('current-user');
-      if (userEl) {
-        userEl.textContent = session.user.email || 'Signed in';
-      }
-
-      const signoutBtn = document.getElementById('signout-btn');
-      signoutBtn?.addEventListener('click', async () => {
-        signoutBtn.disabled = true;
-        await supabase.auth.signOut();
-        window.location.href = '/auth.html';
-      });
-
-      supabase.auth.onAuthStateChange((_event, nextSession) => {
-        if (!nextSession) {
-          window.location.href = '/auth.html';
-        }
-      });
-
-      return session;
-    })();
-  </script>
+window.mlLabAuthReady = Promise.resolve(null);
+window.mlLabSession = null;
+</script>
   <script defer src="/vendor/ort.wasm.min.js"></script>
   <script defer src="/detector.js"></script><script defer src="/app.js"></script>
 </head>
