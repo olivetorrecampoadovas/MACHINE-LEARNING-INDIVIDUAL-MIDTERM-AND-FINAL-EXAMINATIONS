@@ -18,6 +18,12 @@
         <label for="photo">Your photo</label>
         <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
         <p class="small" id="file-name">JPG, PNG or WebP</p>
+        <div id="camera-controls">
+          <button type="button" id="toggle-camera">Start camera</button>
+          <button type="button" id="capture-frame" disabled>Capture frame</button>
+          <button type="button" id="live-scan" disabled>Live scan: Off</button>
+        </div>
+        <p class="small" id="camera-status" role="status" aria-live="polite"></p>
         <p class="label">Try a sample</p>
         <div id="samples" class="samples"></div>
         <label for="confidence" class="threshold">Confidence threshold <output id="threshold">25%</output></label>
@@ -26,7 +32,11 @@
         <p class="status" id="status" role="status" aria-live="polite">Loading detectors…</p>
       </section>
       <section class="viewer" aria-label="Preview and detections">
-        <div class="preview" id="preview"><p id="empty">Your photo will appear here.</p><canvas id="result" hidden aria-label="Photo with detection boxes"></canvas></div>
+        <div class="preview" id="preview">
+          <p id="empty">Your photo will appear here.</p>
+          <video id="camera-video" autoplay playsinline muted hidden></video>
+          <canvas id="result" hidden aria-label="Photo with detection boxes"></canvas>
+        </div>
         <div class="results"><div class="result-heading"><h2>Detections</h2><span id="count">0 objects</span></div><ul id="list"></ul></div>
       </section>
     </div>

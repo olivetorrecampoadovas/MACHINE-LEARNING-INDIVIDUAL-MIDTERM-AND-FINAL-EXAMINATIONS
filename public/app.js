@@ -2,13 +2,18 @@
 
 const $ = id => document.getElementById(id);
 const controls = $("detector"), picker = $("photo"), preview = $("result");
+const camVideo = $("camera-video");
 let models = [], photo = null, busy = false, imageTicket = 0;
+let camStream = null, liveTimer = null, liveScan = false;
 
 function lock() {
   controls.disabled = busy || !models.length;
   picker.disabled = $("confidence").disabled = busy;
   $("detect").disabled = busy || !models.length || !photo;
   $("samples").querySelectorAll("button").forEach(button => button.disabled = busy);
+  if ($("toggle-camera")) $("toggle-camera").disabled = busy;
+  if ($("capture-frame")) $("capture-frame").disabled = busy || !camStream;
+  if ($("live-scan")) $("live-scan").disabled = busy || !camStream;
 }
 
 const palette = ["#ffb323","#35dca1","#6cc5ff","#e98cff","#ff8e79"];
@@ -17,6 +22,7 @@ function color(label) {
   const n = example[label] ?? Array.from(label).reduce((sum,c) => sum + c.codePointAt(0), 0) % palette.length;
   return palette[n];
 }
+
 function display(boxes) {
   $("list").replaceChildren();
   $("count").textContent = boxes.length + (boxes.length === 1 ? " object" : " objects");
@@ -51,13 +57,14 @@ function display(boxes) {
     $("list").append(li);
   }
 }
+
 async function loadPhoto(url, description, isObjectURL = false) {
   const ticket = ++imageTicket;
-  photo = null; preview.hidden = true; $("empty").hidden = false; display([]); lock();
+  photo = null; preview.hidden = true; if ($("empty")) $("empty").hidden = false; display([]); lock();
   try {
     const next = new Image(); next.src = url; await next.decode();
     if (ticket !== imageTicket) return;
-    photo = next; preview.hidden = false; $("empty").hidden = true;
+    photo = next; preview.hidden = false; if ($("empty")) $("empty").hidden = true;
     $("file-name").textContent = description; display([]);
     $("status").textContent = "Photo ready. Select Detect objects.";
   } catch {
@@ -67,9 +74,11 @@ async function loadPhoto(url, description, isObjectURL = false) {
     lock();
   }
 }
+
 function resetResults() {
   if (photo) {display([]); $("status").textContent = "Select Detect objects to apply this setting.";}
 }
+
 picker.addEventListener("change", () => {
   const file = picker.files[0];
   if (file) loadPhoto(URL.createObjectURL(file), file.name, true);
@@ -78,7 +87,8 @@ controls.addEventListener("change", resetResults);
 $("confidence").addEventListener("input", () => {
   $("threshold").textContent = $("confidence").value + "%"; resetResults();
 });
-$("detect").addEventListener("click", async () => {
+
+async function runDetection() {
   if (busy || !photo) return;
   busy = true; lock(); display([]);
   const selection = controls.value === "*" ? models : models.filter(m => m.id === controls.value);
@@ -93,7 +103,110 @@ $("detect").addEventListener("click", async () => {
   } catch (e) {
     $("status").textContent = "Detection failed. Check the model file and runtime in Network. " + e.message;
   } finally { busy = false; lock(); }
+}
+$("detect").addEventListener("click", runDetection);
+
+async function openCameraStream() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false
+    });
+  } catch (err) {
+    if (err.name === "OverconstrainedError" || err.name === "NotFoundError") {
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    throw err;
+  }
+}
+
+async function grabFrameDataUrl() {
+  if (!camStream || !camVideo || camVideo.readyState < 2) return null;
+  const snap = document.createElement("canvas");
+  snap.width = camVideo.videoWidth || 640;
+  snap.height = camVideo.videoHeight || 480;
+  snap.getContext("2d").drawImage(camVideo, 0, 0, snap.width, snap.height);
+  return snap.toDataURL("image/jpeg", 0.85);
+}
+
+function stopLiveScan() {
+  liveScan = false;
+  clearTimeout(liveTimer);
+  liveTimer = null;
+  if ($("live-scan")) $("live-scan").textContent = "Live scan: Off";
+}
+
+function stopCamera() {
+  stopLiveScan();
+  camStream?.getTracks().forEach(t => t.stop());
+  camStream = null;
+  if (camVideo) {
+    camVideo.srcObject = null;
+    camVideo.hidden = true;
+  }
+  if ($("empty") && !photo) $("empty").hidden = false;
+  if ($("toggle-camera")) $("toggle-camera").textContent = "Start camera";
+  if ($("camera-status")) $("camera-status").textContent = "";
+  lock();
+}
+
+$("toggle-camera")?.addEventListener("click", async () => {
+  if (camStream) return stopCamera();
+  try {
+    camStream = await openCameraStream();
+    if ($("empty")) $("empty").hidden = true;
+    preview.hidden = true;
+    camVideo.srcObject = camStream;
+    camVideo.hidden = false;
+    await camVideo.play().catch(() => {});
+    $("toggle-camera").textContent = "Stop camera";
+    if ($("camera-status")) $("camera-status").textContent = "Camera ready.";
+  } catch (e) {
+    if ($("empty") && !photo) $("empty").hidden = false;
+    if ($("camera-status")) {
+      $("camera-status").textContent = "Camera blocked or unavailable: " + e.name + " - " + e.message;
+    }
+  }
+  lock();
 });
+
+$("capture-frame")?.addEventListener("click", async () => {
+  const dataUrl = await grabFrameDataUrl();
+  if (!dataUrl) {
+    if ($("camera-status")) $("camera-status").textContent = "Camera frame not ready yet.";
+    return;
+  }
+  picker.value = "";
+  await loadPhoto(dataUrl, "camera-frame.jpg");
+  await runDetection();
+});
+
+async function liveLoop() {
+  if (!liveScan || !camStream) return;
+  if (!busy && models.length) {
+    const dataUrl = await grabFrameDataUrl();
+    if (dataUrl && liveScan && camStream) {
+      await loadPhoto(dataUrl, "live-frame.jpg");
+      if (liveScan && camStream) await runDetection();
+    }
+  }
+  if (liveScan && camStream) liveTimer = setTimeout(liveLoop, 400);
+}
+
+$("live-scan")?.addEventListener("click", () => {
+  if (liveScan) {
+    stopLiveScan();
+    if ($("camera-status")) $("camera-status").textContent = "Live scan stopped.";
+  } else {
+    liveScan = true;
+    $("live-scan").textContent = "Live scan: On";
+    if ($("camera-status")) $("camera-status").textContent = "Scanning live frames…";
+    liveLoop();
+  }
+});
+
+window.addEventListener("beforeunload", stopCamera);
+
 async function start() {
   try {
     if (!globalThis.ort) throw new Error("Browser runtime missing from /vendor/.");
