@@ -36,9 +36,8 @@
     <script type="module">
       import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-      // Replace with your public Supabase project values (never use service_role here)
       const SUPABASE_URL = 'https://yghswvvylslirtyjtvva.supabase.co';
-      const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+      const SUPABASE_ANON_KEY = 'sb_publishable_P19LTSQs4yI1IBWmhzTkYQ_uSwFOIxB';
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -52,7 +51,16 @@
       const sessionInfo = document.getElementById('session-info');
       const statusEl = document.getElementById('status');
 
-      const nextUrl = new URLSearchParams(window.location.search).get('next') || './index.html';
+      function resolveSafeNextUrl() {
+        const raw = new URLSearchParams(window.location.search).get('next');
+        if (!raw) return './index.html';
+        if (raw.startsWith('./') || (raw.startsWith('/') && !raw.startsWith('//'))) {
+          return raw;
+        }
+        return './index.html';
+      }
+
+      const nextUrl = resolveSafeNextUrl();
 
       function setStatus(msg) {
         statusEl.textContent = msg;
